@@ -1,4 +1,4 @@
--- bloods v3 | made by kerem
+-- bloods v4 | made by kerem
 local Players = game:GetService("Players")
 local RS = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
@@ -324,12 +324,30 @@ local settings = {
         enabled = false,
         level = "Medium",
         cap = "60"
+    },
+
+    stamina = {
+        enabled = false,
+        keyword = "stamina",
+        deep = false,
+        gcDirty = false,
+        found = {},
+        gcFound = {}
+    },
+
+    run = {
+        enabled = false,
+        mode = "WalkSpeed",
+        speed = 24,
+        key = "LeftShift"
     }
 }
 
 local esp = settings.esp
 local aim = settings.aim
 local fps = settings.fps
+local stam = settings.stamina
+local run = settings.run
 
 local connections = {}
 
@@ -435,6 +453,267 @@ function autoIdeaFunc()
             end
         end
         wait(settings.delay)
+    end
+end
+
+-- ======================= STAMINA / ALWAYS RUN =======================
+-- Oyunun stamina'yi nasil tuttugunu bilmedigimiz icin birkac yontem birlikte denenir:
+-- 1) NumberValue/IntValue, 2) Attribute, 3) (istege bagli) getgc ile tablo alanlari.
+local VIM = nil
+try(function() VIM = game:GetService("VirtualInputManager") end)
+
+local STAM_EXCLUDE = {"max", "min", "regen", "drain", "cost", "rate", "speed", "delay",
+    "cooldown", "recover", "decay", "mult", "gain", "loss", "time"}
+
+local function stamMatches(name)
+    local n = tostring(name):lower()
+    local kw = tostring(stam.keyword):lower()
+    if kw == "" then return false end
+    local i, j = n:find(kw, 1, true)
+    if not i then return false end
+    local rest = n:sub(1, i - 1) .. n:sub(j + 1)
+    for _, w in ipairs(STAM_EXCLUDE) do
+        if rest:find(w, 1, true) then return false end
+    end
+    return true
+end
+
+local function isNum(inst)
+    return inst:IsA("NumberValue") or inst:IsA("IntValue")
+end
+
+-- yanindaki "MaxStamina" gibi bir deger varsa onu dolu sayar
+local function lookupMax(f)
+    local kw = tostring(stam.keyword):lower()
+    local function isMaxName(n)
+        n = tostring(n):lower()
+        return n:find(kw, 1, true) ~= nil and n:find("max", 1, true) ~= nil
+    end
+    if f.kind == "value" then
+        local p = f.obj.Parent
+        if p then
+            for _, s in ipairs(p:GetChildren()) do
+                if s ~= f.obj and isNum(s) and isMaxName(s.Name) then return s.Value end
+            end
+        end
+    elseif f.kind == "attr" then
+        for k, v in pairs(f.obj:GetAttributes()) do
+            if type(v) == "number" and isMaxName(k) then return v end
+        end
+    elseif f.kind == "gc" then
+        for k, v in pairs(f.obj) do
+            if type(k) == "string" and type(v) == "number" and isMaxName(k) then return v end
+        end
+    end
+    return nil
+end
+
+local function scanInstances()
+    local out = {}
+    local function addAttrs(inst)
+        if not inst then return end
+        local ok, attrs = pcall(function() return inst:GetAttributes() end)
+        if ok then
+            for k, v in pairs(attrs) do
+                if type(v) == "number" and stamMatches(k) then
+                    out[#out + 1] = {kind = "attr", obj = inst, key = k}
+                end
+            end
+        end
+    end
+    addAttrs(LP)
+    addAttrs(LP.Character)
+    addAttrs(getHumanoid())
+    for _, root in ipairs({LP, LP.Character}) do
+        if root then
+            for _, d in ipairs(root:GetDescendants()) do
+                if isNum(d) and stamMatches(d.Name) then
+                    out[#out + 1] = {kind = "value", obj = d}
+                end
+            end
+        end
+    end
+    return out
+end
+
+local function scanGc()
+    local out = {}
+    if not getgc then return out end
+    local ok, list = pcall(getgc, true)
+    if not ok or type(list) ~= "table" then return out end
+    for i = 1, #list do
+        local t = list[i]
+        if type(t) == "table" then
+            pcall(function()
+                for k, v in pairs(t) do
+                    if type(k) == "string" and type(v) == "number" and stamMatches(k) then
+                        out[#out + 1] = {kind = "gc", obj = t, key = k}
+                    end
+                end
+            end)
+        end
+        if i % 1500 == 0 then task.wait() end
+        if #out >= 100 then break end
+    end
+    return out
+end
+
+-- eski listedeki "gorulen en yuksek deger" bilgisini yeni listeye tasir
+local function mergeList(old, new)
+    for _, n in ipairs(new) do
+        local okMax, m = pcall(lookupMax, n)
+        n.max = okMax and m or nil
+        for _, o in ipairs(old) do
+            if o.obj == n.obj and o.key == n.key then
+                n.seen = o.seen
+                break
+            end
+        end
+    end
+    return new
+end
+
+-- deger, gorulen en yuksek degerin (veya Max degerinin) altina duserse geri doldurur
+local function refillList(list)
+    for i = #list, 1, -1 do
+        local f = list[i]
+        local ok = pcall(function()
+            local cur
+            if f.kind == "value" then
+                if not f.obj.Parent then error("gone") end
+                cur = f.obj.Value
+            elseif f.kind == "attr" then
+                cur = f.obj:GetAttribute(f.key)
+            else
+                cur = f.obj[f.key]
+            end
+            if type(cur) ~= "number" then return end
+            f.seen = math.max(f.seen or 0, cur, f.max or 0)
+            if cur < f.seen then
+                if f.kind == "value" then
+                    f.obj.Value = f.seen
+                elseif f.kind == "attr" then
+                    f.obj:SetAttribute(f.key, f.seen)
+                else
+                    f.obj[f.key] = f.seen
+                end
+            end
+        end)
+        if not ok then table.remove(list, i) end
+    end
+end
+
+local stamGen = 0
+local function setStamina(state)
+    stam.enabled = state
+    stamGen = stamGen + 1
+    local gen = stamGen
+    disconnect("stamina")
+    if not state then return end
+    connections.stamina = RS.Heartbeat:Connect(function()
+        refillList(stam.found)
+        refillList(stam.gcFound)
+    end)
+    task.spawn(function()
+        local lastGc = os.clock()
+        stam.gcDirty = stam.deep
+        while stam.enabled and gen == stamGen and not settings.unload do
+            stam.found = mergeList(stam.found, scanInstances())
+            if stam.deep and (stam.gcDirty or os.clock() - lastGc > 20) then
+                stam.gcDirty = false
+                lastGc = os.clock()
+                stam.gcFound = mergeList(stam.gcFound, scanGc())
+            end
+            task.wait(3)
+        end
+    end)
+end
+
+connections.stamChar = LP.CharacterAdded:Connect(function()
+    stam.found = {}
+end)
+
+-- bulunan her seyi konsola yazar ve panoya kopyalar
+local function stamReport()
+    task.spawn(function()
+        local lines = {"[bloods] stamina raporu | anahtar kelime: " .. tostring(stam.keyword)}
+        local function add(s)
+            if #lines < 150 then lines[#lines + 1] = s end
+        end
+        for _, f in ipairs(scanInstances()) do
+            if f.kind == "value" then
+                add("value  " .. f.obj:GetFullName() .. " = " .. tostring(f.obj.Value))
+            else
+                add("attr   " .. f.obj:GetFullName() .. " [" .. f.key .. "] = " .. tostring(f.obj:GetAttribute(f.key)))
+            end
+        end
+        for _, f in ipairs(scanGc()) do
+            local ok, v = pcall(function() return f.obj[f.key] end)
+            add("gc     tablo alani " .. f.key .. " = " .. tostring(ok and v or "?"))
+        end
+        local function interesting(name)
+            local n = name:lower()
+            return n:find("sprint", 1, true) or n:find("run", 1, true) or n:find("stamina", 1, true)
+        end
+        local pg = LP:FindFirstChildOfClass("PlayerGui")
+        if pg then
+            for _, d in ipairs(pg:GetDescendants()) do
+                if d:IsA("GuiButton") and interesting(d.Name) then
+                    add("button " .. d:GetFullName())
+                end
+            end
+        end
+        for _, d in ipairs(game:GetService("ReplicatedStorage"):GetDescendants()) do
+            if (d:IsA("RemoteEvent") or d:IsA("RemoteFunction")) and interesting(d.Name) then
+                add("remote " .. d:GetFullName())
+            end
+        end
+        for i = 1, #lines do print(lines[i]) end
+        local copied = false
+        if setclipboard then copied = pcall(setclipboard, table.concat(lines, "\n")) end
+        notify("stamina raporu", (#lines - 1) .. " kayit" .. (copied and " | panoya kopyalandi" or " | konsola yazildi"))
+    end)
+end
+
+-- ALWAYS RUN: hareket ederken ya hizi yukseltir ya da oyunun kosu tusuna basili tutar
+local runHeld = false
+local runBase = nil
+
+local function setRunKey(down)
+    if runHeld == down then return end
+    runHeld = down
+    local key = Enum.KeyCode[run.key]
+    if VIM and key then
+        pcall(function() VIM:SendKeyEvent(down, key, false, game) end)
+    end
+end
+
+local function updateRun()
+    local hum = getHumanoid()
+    if not run.enabled or not hum then
+        setRunKey(false)
+        return
+    end
+    local moving = hum.MoveDirection.Magnitude > 0.1 and not UIS:GetFocusedTextBox()
+    if run.mode == "Shift tusu" then
+        setRunKey(moving and true or false)
+    else
+        setRunKey(false)
+        if moving then hum.WalkSpeed = run.speed end
+    end
+end
+
+local function setRun(state)
+    run.enabled = state
+    disconnect("run")
+    if state then
+        local hum = getHumanoid()
+        runBase = hum and hum.WalkSpeed or 16
+        connections.run = RS.Heartbeat:Connect(function() pcall(updateRun) end)
+    else
+        setRunKey(false)
+        local hum = getHumanoid()
+        if hum and run.mode == "WalkSpeed" and runBase then hum.WalkSpeed = runBase end
     end
 end
 
@@ -1228,6 +1507,7 @@ window:OnDestroy(function()
     pcall(function() RS:UnbindFromRenderStep("BloodsESP") end)
     setNoclip(false)
     setSpeed(false)
+    pcall(function() setRunKey(false) end)
     for name in pairs(connections) do disconnect(name) end
     for _, o in pairs(espObjects) do destroyESP(o) end
     espObjects = {}
@@ -1397,6 +1677,47 @@ addSlider(playerSection, "walk speed", settings, "walkSpeed", 16, 100)
 try(function()
     playerSection:Toggle({Title = "infinite jump", Callback = function(state) settings.infJump = state end})
 end)
+
+-- stamina / always run
+local stamSection = newSection(playerTab, "stamina")
+addToggle(stamSection, "sonsuz stamina", stam, "enabled", function(v)
+    setStamina(v)
+    notify("stamina", v and "sonsuz" or "normal")
+end, "oyundaki stamina degerini bulup hep dolu tutar")
+try(function()
+    stamSection:Input({
+        Title = "stamina anahtar kelimesi",
+        Desc = "oyundaki degerin adinda gecen kelime",
+        Value = stam.keyword,
+        Placeholder = "stamina",
+        Callback = function(text)
+            if type(text) == "string" and #text > 0 then
+                stam.keyword = text
+                stam.found, stam.gcFound = {}, {}
+            end
+        end
+    })
+end)
+addToggle(stamSection, "gelismis tarama (getgc)", stam, "deep", function(v)
+    if v then stam.gcDirty = true else stam.gcFound = {} end
+end, "script tablolarindaki stamina alanlarini da arar; ilk taramada kisa takilma olabilir")
+try(function()
+    stamSection:Button({
+        Title = "stamina tara (raporu kopyala)",
+        Desc = "bulunanlari panoya kopyalar",
+        Callback = stamReport
+    })
+end)
+
+local runSection = newSection(playerTab, "always run")
+addToggle(runSection, "always run", run, "enabled", function(v)
+    setRun(v)
+    notify("always run", v and "acik" or "kapali")
+end, "hareket ederken hep kosar")
+addDropdown(runSection, "mod", run, "mode", {"WalkSpeed", "Shift tusu"}, nil,
+    "WalkSpeed: hizi ayarlar | Shift tusu: oyunun kendi kosu tusuna basili tutar")
+addSlider(runSection, "kosu hizi (WalkSpeed modu)", run, "speed", 16, 60)
+addDropdown(runSection, "kosu tusu (Shift tusu modu)", run, "key", {"LeftShift", "LeftControl", "Q", "E", "R"})
 
 -- performance
 local perfSection = newSection(perfTab, "fps boost")
