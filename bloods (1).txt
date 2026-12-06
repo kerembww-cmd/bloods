@@ -1,0 +1,1431 @@
+-- bloods v3 | made by kerem
+local Players = game:GetService("Players")
+local RS = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local VirtualUser = game:GetService("VirtualUser")
+local Lighting = game:GetService("Lighting")
+local LP = Players.LocalPlayer
+
+local function try(fn)
+    local ok, err = pcall(fn)
+    if not ok then warn("[bloods] " .. tostring(err)) end
+    return ok
+end
+
+-- GUI'yi gizli bir yere koy (gethui > CoreGui > PlayerGui)
+local function mountGui(gui)
+    local ok = pcall(function()
+        local target = gethui and gethui()
+        if typeof(target) ~= "Instance" then
+            target = game:GetService("CoreGui")
+        end
+        gui.Parent = target
+    end)
+    if not ok or not gui.Parent then
+        gui.Parent = LP:WaitForChild("PlayerGui")
+    end
+end
+
+local function tween(obj, time, props, style, dir)
+    local t = TweenService:Create(obj, TweenInfo.new(time, style or Enum.EasingStyle.Quint, dir or Enum.EasingDirection.Out), props)
+    t:Play()
+    return t
+end
+
+local function corner(inst, radius)
+    local c = Instance.new("UICorner")
+    c.CornerRadius = radius and UDim.new(0, radius) or UDim.new(1, 0)
+    c.Parent = inst
+    return c
+end
+
+local RED = Color3.fromRGB(255, 45, 45)
+local RING = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 45, 45)),
+    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(70, 6, 8)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 45, 45))
+})
+
+-- ======================= LOGO =======================
+-- Logo kullanilmiyor: acilis ekraninda "B" harfi gosterilir.
+local logoAsset = nil
+
+-- ======================= ACILIS EKRANI =======================
+local function createSplash()
+    local S = {}
+    local loops = {}
+
+    local gui = Instance.new("ScreenGui")
+    gui.Name = "bloods_splash"
+    gui.ResetOnSpawn = false
+    gui.IgnoreGuiInset = true
+    gui.DisplayOrder = 1000
+    gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    mountGui(gui)
+
+    local root = Instance.new("CanvasGroup")
+    root.Size = UDim2.fromScale(1, 1)
+    root.BackgroundColor3 = Color3.new(1, 1, 1)
+    root.BorderSizePixel = 0
+    root.GroupTransparency = 1
+    root.Parent = gui
+    local bg = Instance.new("UIGradient")
+    bg.Color = ColorSequence.new(Color3.fromRGB(48, 6, 8), Color3.fromRGB(6, 2, 3))
+    bg.Rotation = 90
+    bg.Parent = root
+
+    local function place(inst, size, yoff)
+        inst.AnchorPoint = Vector2.new(0.5, 0.5)
+        inst.Size = size
+        inst.Position = UDim2.new(0.5, 0, 0.5, yoff)
+        inst.Parent = root
+        return inst
+    end
+
+    -- donen kirmizi halka
+    local ring = place(Instance.new("Frame"), UDim2.fromOffset(150, 150), -45)
+    ring.BackgroundTransparency = 1
+    corner(ring)
+    local ringStroke = Instance.new("UIStroke")
+    ringStroke.Thickness = 3
+    ringStroke.Color = Color3.new(1, 1, 1)
+    ringStroke.Parent = ring
+    local ringGrad = Instance.new("UIGradient")
+    ringGrad.Color = RING
+    ringGrad.Parent = ringStroke
+    loops[#loops + 1] = TweenService:Create(ringGrad, TweenInfo.new(2.4, Enum.EasingStyle.Linear, Enum.EasingDirection.In, -1), {Rotation = 360})
+    loops[#loops + 1] = TweenService:Create(ringStroke, TweenInfo.new(0.9, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {Thickness = 5})
+
+    -- logo
+    local logo
+    if logoAsset then
+        logo = Instance.new("ImageLabel")
+        logo.Image = logoAsset
+        logo.BackgroundTransparency = 1
+    else
+        logo = Instance.new("TextLabel")
+        logo.Text = "B"
+        logo.Font = Enum.Font.GothamBlack
+        logo.TextSize = 60
+        logo.TextColor3 = RED
+        logo.BackgroundColor3 = Color3.fromRGB(20, 6, 7)
+    end
+    place(logo, UDim2.fromOffset(80, 80), -45)
+    corner(logo)
+
+    local title = Instance.new("TextLabel")
+    place(title, UDim2.fromOffset(300, 38), 55)
+    title.BackgroundTransparency = 1
+    title.Font = Enum.Font.GothamBlack
+    title.TextSize = 32
+    title.TextColor3 = RED
+    title.Text = ""
+
+    local sub = Instance.new("TextLabel")
+    place(sub, UDim2.fromOffset(300, 18), 88)
+    sub.BackgroundTransparency = 1
+    sub.Font = Enum.Font.GothamMedium
+    sub.TextSize = 14
+    sub.TextColor3 = Color3.fromRGB(210, 170, 170)
+    sub.Text = "made by kerem"
+    sub.TextTransparency = 1
+
+    local track = Instance.new("Frame")
+    place(track, UDim2.fromOffset(240, 5), 114)
+    track.BackgroundColor3 = Color3.fromRGB(45, 14, 15)
+    track.BorderSizePixel = 0
+    corner(track)
+    local fill = Instance.new("Frame")
+    fill.Size = UDim2.new(0, 0, 1, 0)
+    fill.BackgroundColor3 = Color3.new(1, 1, 1)
+    fill.BorderSizePixel = 0
+    fill.Parent = track
+    corner(fill)
+    local fillGrad = Instance.new("UIGradient")
+    fillGrad.Color = ColorSequence.new(Color3.fromRGB(190, 20, 25), Color3.fromRGB(255, 120, 60))
+    fillGrad.Parent = fill
+
+    local status = Instance.new("TextLabel")
+    place(status, UDim2.fromOffset(300, 16), 132)
+    status.BackgroundTransparency = 1
+    status.Font = Enum.Font.Gotham
+    status.TextSize = 12
+    status.TextColor3 = Color3.fromRGB(150, 110, 110)
+    status.Text = "baslatiliyor..."
+
+    -- giris animasyonu
+    tween(root, 0.5, {GroupTransparency = 0})
+    tween(logo, 0.8, {Size = UDim2.fromOffset(120, 120)}, Enum.EasingStyle.Back)
+    for _, t in ipairs(loops) do t:Play() end
+    task.spawn(function()
+        task.wait(0.35)
+        local word = "BLOODS"
+        for i = 1, #word do
+            title.Text = word:sub(1, i)
+            task.wait(0.07)
+        end
+        tween(sub, 0.5, {TextTransparency = 0})
+    end)
+
+    S.progress = function(p, text)
+        tween(fill, 0.45, {Size = UDim2.new(p, 0, 1, 0)})
+        if text then status.Text = text end
+    end
+    S.finish = function()
+        task.spawn(function()
+            S.progress(1, "hazir")
+            task.wait(0.8)
+            tween(root, 0.6, {GroupTransparency = 1}, Enum.EasingStyle.Quad)
+            tween(logo, 0.6, {Size = UDim2.fromOffset(150, 150)}, Enum.EasingStyle.Quad)
+            task.wait(0.7)
+            for _, t in ipairs(loops) do pcall(function() t:Cancel() end) end
+            pcall(function() gui:Destroy() end)
+        end)
+    end
+    return S
+end
+
+local splash = {progress = function() end, finish = function() end}
+try(function() splash = createSplash() end)
+
+-- ======================= ARAYUZ KUTUPHANESI =======================
+splash.progress(0.25, "arayuz kutuphanesi yukleniyor")
+local libOk, windUI = pcall(function()
+    return loadstring(game:HttpGet("https://github.com/Footagesus/WindUI/releases/latest/download/main.lua"))()
+end)
+if not libOk or not windUI then
+    splash.finish()
+    warn("[bloods] WindUI yuklenemedi: " .. tostring(windUI))
+    return
+end
+splash.progress(0.55, "menu hazirlaniyor")
+
+local function notify(title, content)
+    pcall(function()
+        windUI:Notify({Title = title, Content = content, Duration = 3})
+    end)
+end
+
+-- ======================= KIRMIZI TEMA =======================
+local themeOk = pcall(function()
+    windUI:AddTheme({
+        Name = "Bloods",
+        Accent = Color3.fromHex("#b91c1c"),
+        Dialog = Color3.fromHex("#1a0808"),
+        Outline = Color3.fromHex("#ff3b3b"),
+        Text = Color3.fromHex("#ffe5e5"),
+        Placeholder = Color3.fromHex("#a35a5a"),
+        Background = Color3.fromHex("#120505"),
+        Button = Color3.fromHex("#7f1d1d"),
+        Icon = Color3.fromHex("#ff6b6b")
+    })
+end)
+
+local window = windUI:CreateWindow({
+    Title = "bloods",
+    Icon = "droplet",
+    Author = "made by kerem",
+    Folder = "bloods",
+    Size = UDim2.fromOffset(600, 470),
+    MinSize = Vector2.new(560, 350),
+    MaxSize = Vector2.new(850, 560),
+    Transparent = true,
+    Theme = "Dark",
+    Resizable = true,
+    SideBarWidth = 190,
+    BackgroundImageTransparency = 0.42,
+    HideSearchBar = true,
+    ScrollBarEnabled = false
+})
+
+if themeOk then
+    local ok = pcall(function() windUI:SetTheme("Bloods") end)
+    if not ok then pcall(function() windUI:SetTheme("Red") end) end
+else
+    pcall(function() windUI:SetTheme("Red") end)
+end
+
+pcall(function() window:SetToggleKey(Enum.KeyCode.RightShift) end)
+
+window:EditOpenButton({
+    Title = "bloods",
+    Icon = "droplet",
+    CornerRadius = UDim.new(0, 16),
+    StrokeThickness = 2,
+    Color = ColorSequence.new(Color3.fromHex("7A0000"), Color3.fromHex("FF1A1A")),
+    OnlyMobile = false,
+    Enabled = true,
+    Draggable = true,
+    Position = UDim2.new(0.1, 0, 0.6, 0)
+})
+
+-- ======================= AYARLAR =======================
+local isMobile = UIS.TouchEnabled and not UIS.KeyboardEnabled
+
+local settings = {
+    unload = false,
+    autoIdea = false,
+    delay = 10,
+    noclip = false,
+    speedOn = false,
+    walkSpeed = 32,
+    infJump = false,
+    antiAfk = false,
+    watermark = true,
+
+    esp = {
+        enabled = false,
+        teamCheck = false,
+        teamColors = false,
+        maxDistance = 1500,
+        textSize = 13,
+        thickness = 1,
+
+        box = true,
+        boxFill = false,
+        fillAlpha = 80,
+        name = true,
+        distance = true,
+        health = true,
+        healthText = false,
+        weapon = false,
+        skeleton = false,
+        tracer = false,
+        tracerOrigin = "Bottom",
+        chams = false,
+        chamsFill = 70,
+
+        boxColor = Color3.fromRGB(255, 45, 45),
+        nameColor = Color3.fromRGB(255, 255, 255),
+        skeletonColor = Color3.fromRGB(255, 255, 255),
+        tracerColor = Color3.fromRGB(255, 45, 45),
+        chamsColor = Color3.fromRGB(255, 45, 45),
+        chamsOutline = Color3.fromRGB(255, 255, 255)
+    },
+
+    aim = {
+        enabled = false,
+        mode = isMobile and "Always" or "Hold RMB",
+        part = "Head",
+        center = isMobile and "Screen center" or "Mouse",
+        fov = 150,
+        showFov = true,
+        fovColor = Color3.fromRGB(255, 45, 45),
+        speed = 35,
+        prediction = 0,
+        maxDistance = 1000,
+        teamCheck = true,
+        wallCheck = true,
+        sticky = false
+    },
+
+    fps = {
+        enabled = false,
+        level = "Medium",
+        cap = "60"
+    }
+}
+
+local esp = settings.esp
+local aim = settings.aim
+local fps = settings.fps
+
+local connections = {}
+
+local function disconnect(name)
+    if connections[name] then
+        connections[name]:Disconnect()
+        connections[name] = nil
+    end
+end
+
+local function getHumanoid()
+    local char = LP.Character
+    return char and char:FindFirstChildOfClass("Humanoid")
+end
+
+local function sameTeam(plr)
+    return LP.Team ~= nil and plr.Team == LP.Team
+end
+
+-- ======================= OYUNCU OZELLIKLERI =======================
+local function setNoclip(state)
+    settings.noclip = state
+    disconnect("noclip")
+    if state then
+        connections.noclip = RS.Stepped:Connect(function()
+            local char = LP.Character
+            if not char then return end
+            for _, v in pairs(char:GetDescendants()) do
+                if v:IsA("BasePart") and v.CanCollide == true then
+                    v.CanCollide = false
+                end
+            end
+        end)
+    end
+end
+
+local function setSpeed(state)
+    settings.speedOn = state
+    disconnect("speed")
+    if state then
+        connections.speed = RS.Heartbeat:Connect(function()
+            local hum = getHumanoid()
+            if hum then hum.WalkSpeed = settings.walkSpeed end
+        end)
+    else
+        local hum = getHumanoid()
+        if hum then hum.WalkSpeed = 16 end
+    end
+end
+
+connections.jump = UIS.JumpRequest:Connect(function()
+    if settings.infJump then
+        local hum = getHumanoid()
+        if hum then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
+    end
+end)
+
+connections.afk = LP.Idled:Connect(function()
+    if settings.antiAfk then
+        pcall(function()
+            VirtualUser:CaptureController()
+            VirtualUser:ClickButton2(Vector2.new())
+        end)
+    end
+end)
+
+-- ======================= AUTO IDEA =======================
+function autoIdeaFunc()
+    game:GetService("ReplicatedStorage"):WaitForChild("UI"):WaitForChild("DeliveryJob"):FireServer("StartJob")
+    wait(settings.delay)
+    while not settings.unload and settings.autoIdea do
+        local spot = nil
+        local tracking = workspace:FindFirstChild("TrackingBlocks")
+        local job = workspace:FindFirstChild("DeliveryJob")
+        if tracking and job then
+            for i, v in pairs(tracking:GetChildren()) do
+                if v and v.Name == "IdeaTracking" then
+                    for a, b in pairs(job:GetChildren()) do
+                        if b and string.find(b.Name, "Dest") then
+                            if (v.CFrame.Position - b.CFrame.Position).Magnitude < 50 then
+                                spot = b.CFrame.Position
+                            end
+                        end
+                    end
+                end
+            end
+        end
+        if not spot then
+            wait(settings.delay)
+            continue
+        end
+        for i, v in pairs(workspace.Cars:GetChildren()) do
+            local owner = v:FindFirstChild("Owner")
+            if owner and owner.Value == LP.Name then
+                for a, b in v:GetDescendants() do
+                    if b.ClassName == "Model" then
+                        b.WorldPivot = CFrame.new(spot)
+                    elseif b.ClassName == "MeshPart" or b.ClassName == "Part" or
+                        b.ClassName == "DriveSeat" then
+                        b.CFrame = CFrame.new(spot)
+                    end
+                end
+            end
+        end
+        wait(settings.delay)
+    end
+end
+
+-- ======================= OVERLAY (ESP + FOV + AIM BUTONU + WATERMARK) =======================
+-- Drawing kutuphanesine ihtiyac yok: her sey ScreenGui + Frame ile cizilir.
+local overlay = Instance.new("ScreenGui")
+overlay.Name = "bloods_overlay"
+overlay.ResetOnSpawn = false
+overlay.IgnoreGuiInset = true
+overlay.DisplayOrder = 50
+overlay.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+mountGui(overlay)
+
+local R15_BONES = {
+    {"Head", "UpperTorso"}, {"UpperTorso", "LowerTorso"},
+    {"UpperTorso", "LeftUpperArm"}, {"LeftUpperArm", "LeftLowerArm"}, {"LeftLowerArm", "LeftHand"},
+    {"UpperTorso", "RightUpperArm"}, {"RightUpperArm", "RightLowerArm"}, {"RightLowerArm", "RightHand"},
+    {"LowerTorso", "LeftUpperLeg"}, {"LeftUpperLeg", "LeftLowerLeg"}, {"LeftLowerLeg", "LeftFoot"},
+    {"LowerTorso", "RightUpperLeg"}, {"RightUpperLeg", "RightLowerLeg"}, {"RightLowerLeg", "RightFoot"}
+}
+local R6_BONES = {
+    {"Head", "Torso"}, {"Torso", "Left Arm"}, {"Torso", "Right Arm"},
+    {"Torso", "Left Leg"}, {"Torso", "Right Leg"}
+}
+
+local function makeLine(parent)
+    local f = Instance.new("Frame")
+    f.AnchorPoint = Vector2.new(0.5, 0.5)
+    f.BorderSizePixel = 0
+    f.Visible = false
+    f.Parent = parent
+    return f
+end
+
+local function setLine(f, a, b, color, thickness)
+    local dx, dy = b.X - a.X, b.Y - a.Y
+    local len = math.sqrt(dx * dx + dy * dy)
+    f.Position = UDim2.fromOffset((a.X + b.X) / 2, (a.Y + b.Y) / 2)
+    f.Size = UDim2.fromOffset(len, thickness)
+    f.Rotation = math.deg(math.atan2(dy, dx))
+    f.BackgroundColor3 = color
+    f.Visible = true
+end
+
+local function makeText(parent)
+    local t = Instance.new("TextLabel")
+    t.BackgroundTransparency = 1
+    t.BorderSizePixel = 0
+    t.Font = Enum.Font.GothamBold
+    t.TextSize = 13
+    t.Text = ""
+    t.TextColor3 = Color3.new(1, 1, 1)
+    t.TextStrokeColor3 = Color3.new(0, 0, 0)
+    t.TextStrokeTransparency = 0.2
+    t.Size = UDim2.fromOffset(200, 16)
+    t.Visible = false
+    t.Parent = parent
+    return t
+end
+
+local espObjects = {}
+local espWasOn = false
+local espErrLogged = false
+
+local function createESP(plr)
+    local o = {shown = false, bones = {}}
+    o.folder = Instance.new("Folder")
+    o.folder.Name = plr.Name
+    o.folder.Parent = overlay
+
+    o.box = Instance.new("Frame")
+    o.box.BackgroundTransparency = 1
+    o.box.BorderSizePixel = 0
+    o.box.Visible = false
+    o.box.Parent = o.folder
+    o.boxStroke = Instance.new("UIStroke")
+    o.boxStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    o.boxStroke.Parent = o.box
+
+    o.name = makeText(o.folder)
+    o.dist = makeText(o.folder)
+    o.tool = makeText(o.folder)
+    o.hpText = makeText(o.folder)
+    o.hpText.TextXAlignment = Enum.TextXAlignment.Right
+    o.hpText.Size = UDim2.fromOffset(40, 14)
+
+    o.hpBack = Instance.new("Frame")
+    o.hpBack.BackgroundColor3 = Color3.new(0, 0, 0)
+    o.hpBack.BackgroundTransparency = 0.3
+    o.hpBack.BorderSizePixel = 0
+    o.hpBack.Visible = false
+    o.hpBack.Parent = o.folder
+    o.hpFill = Instance.new("Frame")
+    o.hpFill.AnchorPoint = Vector2.new(0, 1)
+    o.hpFill.Position = UDim2.new(0, 1, 1, 0)
+    o.hpFill.Size = UDim2.new(1, -2, 1, 0)
+    o.hpFill.BorderSizePixel = 0
+    o.hpFill.Parent = o.hpBack
+
+    o.tracer = makeLine(o.folder)
+    return o
+end
+
+local function hide2D(o)
+    if not o.shown then return end
+    o.shown = false
+    o.box.Visible = false
+    o.name.Visible = false
+    o.dist.Visible = false
+    o.tool.Visible = false
+    o.hpText.Visible = false
+    o.hpBack.Visible = false
+    o.tracer.Visible = false
+    for _, l in ipairs(o.bones) do l.Visible = false end
+end
+
+local function hideAll(o)
+    hide2D(o)
+    if o.highlight then o.highlight.Enabled = false end
+end
+
+local function destroyESP(o)
+    if o.highlight then pcall(function() o.highlight:Destroy() end) end
+    pcall(function() o.folder:Destroy() end)
+end
+
+local function setChams(o, char, show, color)
+    if not show then
+        if o.highlight then o.highlight.Enabled = false end
+        return
+    end
+    if not o.highlight then
+        local h = Instance.new("Highlight")
+        h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+        h.Adornee = char
+        local ok = pcall(function() h.Parent = game:GetService("CoreGui") end)
+        if not ok or not h.Parent then h.Parent = workspace end
+        o.highlight = h
+    end
+    local h = o.highlight
+    if h.Adornee ~= char then h.Adornee = char end
+    h.FillColor = color or esp.chamsColor
+    h.OutlineColor = esp.chamsOutline
+    h.FillTransparency = esp.chamsFill / 100
+    h.OutlineTransparency = 0
+    h.Enabled = true
+end
+
+local function drawPlayer(plr, o, cam)
+    local char = plr.Character
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    local root = char and (char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso"))
+    if not (char and hum and root) or hum.Health <= 0 then return hideAll(o) end
+    if esp.teamCheck and sameTeam(plr) then return hideAll(o) end
+
+    local dist = (cam.CFrame.Position - root.Position).Magnitude
+    if dist > esp.maxDistance then return hideAll(o) end
+
+    local teamCol = (esp.teamColors and plr.Team) and plr.TeamColor.Color or nil
+
+    setChams(o, char, esp.chams, teamCol)
+
+    local c3, onScreen = cam:WorldToViewportPoint(root.Position)
+    if not onScreen then return hide2D(o) end
+
+    local top = cam:WorldToViewportPoint(root.Position + Vector3.new(0, 2.8, 0))
+    local bot = cam:WorldToViewportPoint(root.Position - Vector3.new(0, 3.1, 0))
+    local h = math.max(math.abs(bot.Y - top.Y), 4)
+    local w = h * 0.6
+    local fx = math.floor(c3.X - w / 2 + 0.5)
+    local fy = math.floor(math.min(top.Y, bot.Y) + 0.5)
+    local fw, fh = math.floor(w + 0.5), math.floor(h + 0.5)
+    local cx = math.floor(c3.X + 0.5)
+
+    o.shown = true
+    local ts = esp.textSize
+
+    -- kutu
+    local boxCol = teamCol or esp.boxColor
+    if esp.box then
+        o.box.Visible = true
+        o.box.Position = UDim2.fromOffset(fx, fy)
+        o.box.Size = UDim2.fromOffset(fw, fh)
+        o.box.BackgroundColor3 = boxCol
+        o.box.BackgroundTransparency = esp.boxFill and (esp.fillAlpha / 100) or 1
+        o.boxStroke.Color = boxCol
+        o.boxStroke.Thickness = esp.thickness
+    else
+        o.box.Visible = false
+    end
+
+    -- isim
+    if esp.name then
+        o.name.Visible = true
+        o.name.TextSize = ts
+        o.name.TextColor3 = teamCol or esp.nameColor
+        o.name.Text = plr.DisplayName
+        o.name.AnchorPoint = Vector2.new(0.5, 1)
+        o.name.Position = UDim2.fromOffset(cx, fy - 1)
+    else
+        o.name.Visible = false
+    end
+
+    -- mesafe + silah (kutunun altina)
+    local below = fy + fh + 2
+    if esp.distance then
+        o.dist.Visible = true
+        o.dist.TextSize = ts
+        o.dist.TextColor3 = Color3.fromRGB(220, 220, 220)
+        o.dist.Text = string.format("%dm", math.floor(dist))
+        o.dist.AnchorPoint = Vector2.new(0.5, 0)
+        o.dist.Position = UDim2.fromOffset(cx, below)
+        below = below + ts + 1
+    else
+        o.dist.Visible = false
+    end
+
+    local tool = esp.weapon and char:FindFirstChildOfClass("Tool") or nil
+    if tool then
+        o.tool.Visible = true
+        o.tool.TextSize = ts
+        o.tool.TextColor3 = Color3.fromRGB(255, 200, 80)
+        o.tool.Text = tool.Name
+        o.tool.AnchorPoint = Vector2.new(0.5, 0)
+        o.tool.Position = UDim2.fromOffset(cx, below)
+    else
+        o.tool.Visible = false
+    end
+
+    -- can cubugu
+    if esp.health then
+        local ratio = math.clamp(hum.Health / math.max(hum.MaxHealth, 1), 0, 1)
+        o.hpBack.Visible = true
+        o.hpBack.Position = UDim2.fromOffset(fx - 6, fy - 1)
+        o.hpBack.Size = UDim2.fromOffset(4, fh + 2)
+        o.hpFill.Size = UDim2.new(1, -2, ratio, 0)
+        o.hpFill.BackgroundColor3 = Color3.fromHSV(ratio * 0.33, 1, 1)
+        if esp.healthText then
+            o.hpText.Visible = true
+            o.hpText.TextSize = math.max(ts - 2, 8)
+            o.hpText.Text = tostring(math.floor(hum.Health))
+            o.hpText.TextColor3 = Color3.fromHSV(ratio * 0.33, 1, 1)
+            o.hpText.AnchorPoint = Vector2.new(1, 0.5)
+            o.hpText.Position = UDim2.fromOffset(fx - 9, fy + fh * (1 - ratio))
+        else
+            o.hpText.Visible = false
+        end
+    else
+        o.hpBack.Visible = false
+        o.hpText.Visible = false
+    end
+
+    -- tracer
+    if esp.tracer then
+        local vp = cam.ViewportSize
+        local origin
+        if esp.tracerOrigin == "Center" then
+            origin = Vector2.new(vp.X / 2, vp.Y / 2)
+        elseif esp.tracerOrigin == "Top" then
+            origin = Vector2.new(vp.X / 2, 0)
+        elseif esp.tracerOrigin == "Mouse" then
+            origin = UIS:GetMouseLocation()
+        else
+            origin = Vector2.new(vp.X / 2, vp.Y)
+        end
+        setLine(o.tracer, origin, Vector2.new(c3.X, fy + fh), teamCol or esp.tracerColor, esp.thickness)
+    else
+        o.tracer.Visible = false
+    end
+
+    -- iskelet
+    if esp.skeleton then
+        local bones = (hum.RigType == Enum.HumanoidRigType.R15) and R15_BONES or R6_BONES
+        while #o.bones < #bones do
+            o.bones[#o.bones + 1] = makeLine(o.folder)
+        end
+        local skelCol = teamCol or esp.skeletonColor
+        for i, pair in ipairs(bones) do
+            local line = o.bones[i]
+            local pa, pb = char:FindFirstChild(pair[1]), char:FindFirstChild(pair[2])
+            if pa and pb then
+                local a3 = cam:WorldToViewportPoint(pa.Position)
+                local b3 = cam:WorldToViewportPoint(pb.Position)
+                if a3.Z > 0 and b3.Z > 0 then
+                    setLine(line, Vector2.new(a3.X, a3.Y), Vector2.new(b3.X, b3.Y), skelCol, esp.thickness)
+                else
+                    line.Visible = false
+                end
+            else
+                line.Visible = false
+            end
+        end
+        for i = #bones + 1, #o.bones do o.bones[i].Visible = false end
+    else
+        for _, l in ipairs(o.bones) do l.Visible = false end
+    end
+end
+
+local function updateESP()
+    local cam = workspace.CurrentCamera
+    if not cam then return end
+    if not esp.enabled then
+        if espWasOn then
+            for _, o in pairs(espObjects) do hideAll(o) end
+            espWasOn = false
+        end
+        return
+    end
+    espWasOn = true
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= LP then
+            local o = espObjects[plr]
+            if not o then
+                o = createESP(plr)
+                espObjects[plr] = o
+            end
+            local ok, err = pcall(drawPlayer, plr, o, cam)
+            if not ok then
+                hideAll(o)
+                if not espErrLogged then
+                    espErrLogged = true
+                    warn("[bloods] esp hatasi: " .. tostring(err))
+                end
+            end
+        end
+    end
+end
+
+connections.playerRemoving = Players.PlayerRemoving:Connect(function(plr)
+    local o = espObjects[plr]
+    if o then
+        destroyESP(o)
+        espObjects[plr] = nil
+    end
+end)
+
+-- ======================= AIMBOT =======================
+local aimState = {button = false, target = nil, locked = false}
+
+local fovCircle = Instance.new("Frame")
+fovCircle.Name = "fov"
+fovCircle.AnchorPoint = Vector2.new(0.5, 0.5)
+fovCircle.BackgroundTransparency = 1
+fovCircle.BorderSizePixel = 0
+fovCircle.Visible = false
+fovCircle.Parent = overlay
+corner(fovCircle)
+local fovStroke = Instance.new("UIStroke")
+fovStroke.Thickness = 1.5
+fovStroke.Parent = fovCircle
+
+-- ekran butonu (mod "Screen button" iken): dokun = ac/kapat, surukle = tasi
+local aimButton = Instance.new("TextButton")
+aimButton.Name = "aimbtn"
+aimButton.AnchorPoint = Vector2.new(0.5, 0.5)
+aimButton.Position = UDim2.new(0.88, 0, 0.42, 0)
+aimButton.Size = UDim2.fromOffset(64, 64)
+aimButton.BackgroundColor3 = Color3.fromRGB(20, 8, 8)
+aimButton.BackgroundTransparency = 0.2
+aimButton.AutoButtonColor = false
+aimButton.Font = Enum.Font.GothamBold
+aimButton.TextSize = 14
+aimButton.TextColor3 = Color3.new(1, 1, 1)
+aimButton.Text = "AIM\nOFF"
+aimButton.Visible = false
+aimButton.Parent = overlay
+do
+    corner(aimButton)
+    local s = Instance.new("UIStroke")
+    s.Color = RED
+    s.Thickness = 2
+    s.Parent = aimButton
+
+    local dragging, moved, dragStart, startPos = false, false, nil, nil
+    local function isPointer(input)
+        return input.UserInputType == Enum.UserInputType.Touch
+            or input.UserInputType == Enum.UserInputType.MouseButton1
+    end
+    aimButton.InputBegan:Connect(function(input)
+        if isPointer(input) then
+            dragging, moved = true, false
+            dragStart, startPos = input.Position, aimButton.Position
+        end
+    end)
+    connections.aimBtnMove = UIS.InputChanged:Connect(function(input)
+        if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement
+            or input.UserInputType == Enum.UserInputType.Touch) then
+            local d = input.Position - dragStart
+            if d.Magnitude > 8 then moved = true end
+            if moved then
+                aimButton.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X,
+                    startPos.Y.Scale, startPos.Y.Offset + d.Y)
+            end
+        end
+    end)
+    connections.aimBtnEnd = UIS.InputEnded:Connect(function(input)
+        if dragging and isPointer(input) then
+            dragging = false
+            if not moved then aimState.button = not aimState.button end
+        end
+    end)
+end
+
+local rayParams = RaycastParams.new()
+rayParams.IgnoreWater = true
+if not pcall(function() rayParams.FilterType = Enum.RaycastFilterType.Exclude end) then
+    pcall(function() rayParams.FilterType = Enum.RaycastFilterType.Blacklist end)
+end
+
+local function buildIgnore(cam)
+    local t = {cam}
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p.Character then t[#t + 1] = p.Character end
+    end
+    return t
+end
+
+local function isVisible(cam, part, baseIgnore)
+    local origin = cam.CFrame.Position
+    local ignore = table.clone(baseIgnore)
+    for _ = 1, 4 do
+        rayParams.FilterDescendantsInstances = ignore
+        local res = workspace:Raycast(origin, part.Position - origin, rayParams)
+        if not res then return true end
+        local hit = res.Instance
+        if hit.Transparency >= 0.9 or not hit.CanCollide then
+            ignore[#ignore + 1] = hit
+        else
+            return false
+        end
+    end
+    return false
+end
+
+local function aimParts(char)
+    local list = {}
+    if aim.part == "Head" then
+        list[1] = char:FindFirstChild("Head")
+    elseif aim.part == "Torso" then
+        list[1] = char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso") or char:FindFirstChild("HumanoidRootPart")
+    elseif aim.part == "HumanoidRootPart" then
+        list[1] = char:FindFirstChild("HumanoidRootPart")
+    else
+        for _, n in ipairs({"Head", "UpperTorso", "Torso", "HumanoidRootPart"}) do
+            local p = char:FindFirstChild(n)
+            if p then list[#list + 1] = p end
+        end
+    end
+    return list
+end
+
+local function isAiming()
+    if aim.mode == "Always" then return true end
+    if aim.mode == "Hold RMB" then return UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) end
+    return aimState.button
+end
+
+local function setLocked(state)
+    if aimState.locked == state then return end
+    aimState.locked = state
+    tween(fovStroke, 0.18, {Thickness = state and 3.5 or 1.5})
+end
+
+local function updateAim(dt)
+    local cam = workspace.CurrentCamera
+    if not cam then return end
+
+    local vp = cam.ViewportSize
+    local center = (aim.center == "Mouse") and UIS:GetMouseLocation() or Vector2.new(vp.X / 2, vp.Y / 2)
+
+    fovCircle.Visible = aim.enabled and aim.showFov
+    if fovCircle.Visible then
+        fovCircle.Position = UDim2.fromOffset(center.X, center.Y)
+        fovCircle.Size = UDim2.fromOffset(aim.fov * 2, aim.fov * 2)
+        fovStroke.Color = aim.fovColor
+    end
+
+    aimButton.Visible = aim.enabled and aim.mode == "Screen button"
+    if aimButton.Visible then
+        aimButton.Text = aimState.button and "AIM\nON" or "AIM\nOFF"
+        aimButton.BackgroundColor3 = aimState.button and Color3.fromRGB(150, 20, 20) or Color3.fromRGB(20, 8, 8)
+    end
+
+    if not aim.enabled or not isAiming() or UIS:GetFocusedTextBox() then
+        aimState.target = nil
+        setLocked(false)
+        return
+    end
+
+    local camPos = cam.CFrame.Position
+    local baseIgnore = aim.wallCheck and buildIgnore(cam) or nil
+
+    local function alive(plr)
+        local ch = plr.Character
+        local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+        return ch ~= nil and hum ~= nil and hum.Health > 0
+    end
+
+    local targetPart = nil
+
+    -- yapiskan hedef: oldugu surece ayni oyuncuyu takip et
+    if aim.sticky and aimState.target and aimState.target.Parent and alive(aimState.target) then
+        for _, part in ipairs(aimParts(aimState.target.Character)) do
+            local p = cam:WorldToViewportPoint(part.Position)
+            if p.Z > 0 and (camPos - part.Position).Magnitude <= aim.maxDistance
+                and (not aim.wallCheck or isVisible(cam, part, baseIgnore)) then
+                targetPart = part
+                break
+            end
+        end
+        if not targetPart then aimState.target = nil end
+    else
+        aimState.target = nil
+    end
+
+    -- yeni hedef ara: FOV icinde, nisangaha en yakin
+    if not targetPart then
+        local bestDist = aim.fov
+        local bestPlr = nil
+        for _, plr in ipairs(Players:GetPlayers()) do
+            if plr ~= LP and alive(plr) and not (aim.teamCheck and sameTeam(plr)) then
+                for _, part in ipairs(aimParts(plr.Character)) do
+                    local p = cam:WorldToViewportPoint(part.Position)
+                    if p.Z > 0 then
+                        local d = (Vector2.new(p.X, p.Y) - center).Magnitude
+                        if d < bestDist and (camPos - part.Position).Magnitude <= aim.maxDistance
+                            and (not aim.wallCheck or isVisible(cam, part, baseIgnore)) then
+                            bestDist = d
+                            targetPart = part
+                            bestPlr = plr
+                        end
+                    end
+                end
+            end
+        end
+        aimState.target = bestPlr
+    end
+
+    setLocked(targetPart ~= nil)
+
+    if targetPart then
+        local pos = targetPart.Position
+        if aim.prediction > 0 then
+            pos = pos + targetPart.AssemblyLinearVelocity * (aim.prediction / 100)
+        end
+        local goal = CFrame.lookAt(camPos, pos)
+        local alpha = math.clamp((aim.speed / 100) * math.min(dt * 60, 3), 0.02, 1)
+        cam.CFrame = cam.CFrame:Lerp(goal, alpha)
+    end
+end
+
+-- Aimbot kameradan hemen sonra, ESP onun da sonrasinda calissin
+RS:BindToRenderStep("BloodsAim", Enum.RenderPriority.Camera.Value + 1, function(dt)
+    local ok, err = pcall(updateAim, dt)
+    if not ok and not settings.aimErrLogged then
+        settings.aimErrLogged = true
+        warn("[bloods] aimbot hatasi: " .. tostring(err))
+    end
+end)
+RS:BindToRenderStep("BloodsESP", Enum.RenderPriority.Camera.Value + 2, updateESP)
+
+-- ======================= WATERMARK =======================
+local wm = Instance.new("Frame")
+wm.Name = "watermark"
+wm.AnchorPoint = Vector2.new(0.5, 0)
+wm.AutomaticSize = Enum.AutomaticSize.X
+wm.Size = UDim2.fromOffset(0, 32)
+wm.Position = UDim2.new(0.5, 0, 0, -50)
+wm.BackgroundColor3 = Color3.fromRGB(16, 6, 7)
+wm.BackgroundTransparency = 0.1
+wm.BorderSizePixel = 0
+wm.Parent = overlay
+corner(wm, 10)
+do
+    local stroke = Instance.new("UIStroke")
+    stroke.Thickness = 1.5
+    stroke.Color = Color3.new(1, 1, 1)
+    stroke.Parent = wm
+    local grad = Instance.new("UIGradient")
+    grad.Color = RING
+    grad.Parent = stroke
+    TweenService:Create(grad, TweenInfo.new(3, Enum.EasingStyle.Linear, Enum.EasingDirection.In, -1), {Rotation = 360}):Play()
+
+    local pad = Instance.new("UIPadding")
+    pad.PaddingLeft = UDim.new(0, 8)
+    pad.PaddingRight = UDim.new(0, 12)
+    pad.Parent = wm
+    local layout = Instance.new("UIListLayout")
+    layout.FillDirection = Enum.FillDirection.Horizontal
+    layout.VerticalAlignment = Enum.VerticalAlignment.Center
+    layout.SortOrder = Enum.SortOrder.LayoutOrder
+    layout.Padding = UDim.new(0, 8)
+    layout.Parent = wm
+
+    if logoAsset then
+        local img = Instance.new("ImageLabel")
+        img.Image = logoAsset
+        img.BackgroundTransparency = 1
+        img.Size = UDim2.fromOffset(22, 22)
+        img.LayoutOrder = 1
+        img.Parent = wm
+        corner(img)
+    end
+end
+
+local wmText = Instance.new("TextLabel")
+wmText.AutomaticSize = Enum.AutomaticSize.X
+wmText.Size = UDim2.fromOffset(0, 32)
+wmText.BackgroundTransparency = 1
+wmText.RichText = true
+wmText.Font = Enum.Font.GothamMedium
+wmText.TextSize = 13
+wmText.TextColor3 = Color3.fromRGB(235, 225, 225)
+wmText.TextXAlignment = Enum.TextXAlignment.Left
+wmText.Text = "<font color=\"#ff4040\"><b>bloods</b></font>"
+wmText.LayoutOrder = 2
+wmText.Parent = wm
+
+local frames, fpsValue, lastT = 0, 60, os.clock()
+connections.fpsCount = RS.RenderStepped:Connect(function()
+    frames = frames + 1
+end)
+
+local function getPing()
+    local ok, v = pcall(function()
+        return game:GetService("Stats").Network.ServerStatsItem["Data Ping"]:GetValue()
+    end)
+    return (ok and v) and math.floor(v) or 0
+end
+
+task.spawn(function()
+    while not settings.unload do
+        task.wait(0.5)
+        local now = os.clock()
+        fpsValue = math.floor(frames / math.max(now - lastT, 0.001) + 0.5)
+        frames, lastT = 0, now
+        local dim = "<font color=\"#8a6a6a\">|</font>"
+        wmText.Text = string.format(
+            "<font color=\"#ff4040\"><b>bloods</b></font>  %s  <b>%d</b> fps  %s  <b>%d</b> ms  %s  kerem",
+            dim, fpsValue, dim, getPing(), dim)
+    end
+end)
+
+task.delay(1.6, function()
+    if wm.Parent and settings.watermark then
+        tween(wm, 0.7, {Position = UDim2.new(0.5, 0, 0, 10)}, Enum.EasingStyle.Back)
+    end
+end)
+
+local function setWatermark(state)
+    settings.watermark = state
+    tween(wm, 0.45, {Position = UDim2.new(0.5, 0, 0, state and 10 or -50)}, Enum.EasingStyle.Quint)
+end
+
+-- ======================= FPS BOOST =======================
+local fpsBackup = {props = setmetatable({}, {__mode = "k"}), quality = nil}
+local LEVELS = {Light = 1, Medium = 2, Extreme = 3}
+local FPS_CAPS = {["60"] = 60, ["90"] = 90, ["120"] = 120, ["144"] = 144, ["240"] = 240, ["Sinirsiz"] = 0}
+
+local function stash(inst, prop, value)
+    local ok, old = pcall(function() return inst[prop] end)
+    if not ok or old == value then return end
+    local rec = fpsBackup.props[inst]
+    if not rec then
+        rec = {}
+        fpsBackup.props[inst] = rec
+    end
+    if rec[prop] == nil then rec[prop] = old end
+    pcall(function() inst[prop] = value end)
+end
+
+local function boostInstance(inst, lvl)
+    if inst:IsA("Terrain") then return end
+    if inst:IsA("BasePart") then
+        stash(inst, "CastShadow", false)
+        if lvl >= 2 then
+            stash(inst, "Material", Enum.Material.SmoothPlastic)
+            stash(inst, "Reflectance", 0)
+        end
+        if lvl >= 3 and inst:IsA("MeshPart") then
+            stash(inst, "RenderFidelity", Enum.RenderFidelity.Performance)
+        end
+    elseif inst:IsA("ParticleEmitter") or inst:IsA("Trail") or inst:IsA("Beam")
+        or inst:IsA("Smoke") or inst:IsA("Fire") or inst:IsA("Sparkles") then
+        stash(inst, "Enabled", false)
+    elseif inst:IsA("Decal") or inst:IsA("Texture") then
+        if lvl >= 3 then stash(inst, "Transparency", 1) end
+    elseif inst:IsA("Light") then
+        stash(inst, "Shadows", false)
+        if lvl >= 3 then stash(inst, "Enabled", false) end
+    end
+end
+
+local function fpsApplyGlobals(lvl)
+    stash(Lighting, "GlobalShadows", false)
+    for _, v in ipairs(Lighting:GetChildren()) do
+        if v:IsA("PostEffect") then
+            stash(v, "Enabled", false)
+        elseif v:IsA("Atmosphere") and lvl >= 2 then
+            stash(v, "Density", 0)
+            stash(v, "Haze", 0)
+        end
+    end
+    local terrain = workspace:FindFirstChildOfClass("Terrain")
+    if terrain and lvl >= 2 then
+        stash(terrain, "WaterWaveSize", 0)
+        stash(terrain, "WaterWaveSpeed", 0)
+        stash(terrain, "WaterReflectance", 0)
+        stash(terrain, "Decoration", false)
+    end
+    pcall(function()
+        local r = settings().Rendering
+        if fpsBackup.quality == nil then fpsBackup.quality = r.QualityLevel end
+        if lvl == 2 then
+            r.QualityLevel = Enum.QualityLevel.Level05
+        elseif lvl >= 3 then
+            r.QualityLevel = Enum.QualityLevel.Level01
+        end
+    end)
+end
+
+local function fpsRestore()
+    disconnect("fpsAdded")
+    local old = fpsBackup.props
+    fpsBackup.props = setmetatable({}, {__mode = "k"})
+    local n = 0
+    for inst, rec in pairs(old) do
+        for prop, value in pairs(rec) do
+            pcall(function() inst[prop] = value end)
+        end
+        n = n + 1
+        if n % 400 == 0 then task.wait() end
+    end
+    pcall(function()
+        if fpsBackup.quality ~= nil then
+            settings().Rendering.QualityLevel = fpsBackup.quality
+        end
+    end)
+    fpsBackup.quality = nil
+end
+
+local fpsBusy = false
+local function fpsSync()
+    if fpsBusy then return end
+    fpsBusy = true
+    task.spawn(function()
+        repeat
+            local wantOn, wantLevel = fps.enabled, fps.level
+            fpsRestore()
+            if wantOn then
+                local lvl = LEVELS[wantLevel] or 2
+                fpsApplyGlobals(lvl)
+                connections.fpsAdded = workspace.DescendantAdded:Connect(function(inst)
+                    pcall(boostInstance, inst, lvl)
+                end)
+                local list = workspace:GetDescendants()
+                for i = 1, #list do
+                    if fps.enabled ~= wantOn or fps.level ~= wantLevel then break end
+                    pcall(boostInstance, list[i], lvl)
+                    if i % 400 == 0 then task.wait() end
+                end
+                if fps.enabled == wantOn and fps.level == wantLevel then
+                    notify("fps boost", "hazir (" .. wantLevel .. ")")
+                end
+            end
+        until fps.enabled == wantOn and fps.level == wantLevel
+        fpsBusy = false
+    end)
+end
+
+local function applyFpsCap(choice)
+    fps.cap = choice
+    local value = FPS_CAPS[choice]
+    if value == nil then return end
+    if setfpscap then
+        pcall(setfpscap, value)
+        notify("fps limiti", choice == "Sinirsiz" and "limit kaldirildi" or (choice .. " fps"))
+    else
+        notify("fps limiti", "executor setfpscap desteklemiyor")
+    end
+end
+
+-- ======================= KAPATMA =======================
+window:OnDestroy(function()
+    settings.unload = true
+    settings.autoIdea = false
+    esp.enabled = false
+    aim.enabled = false
+    fps.enabled = false
+    pcall(function() RS:UnbindFromRenderStep("BloodsAim") end)
+    pcall(function() RS:UnbindFromRenderStep("BloodsESP") end)
+    setNoclip(false)
+    setSpeed(false)
+    for name in pairs(connections) do disconnect(name) end
+    for _, o in pairs(espObjects) do destroyESP(o) end
+    espObjects = {}
+    pcall(function() overlay:Destroy() end)
+    task.spawn(fpsRestore)
+end)
+
+-- ======================= ARAYUZ =======================
+local function newSection(tab, title)
+    return tab:Section({
+        Title = title,
+        Box = true,
+        TextTransparency = 0.05,
+        TextXAlignment = "Left",
+        TextSize = 17,
+        Opened = true
+    })
+end
+
+local function addToggle(sec, title, tbl, key, cb, desc)
+    try(function()
+        sec:Toggle({
+            Title = title,
+            Desc = desc,
+            Default = tbl[key],
+            Value = tbl[key],
+            Callback = function(v)
+                tbl[key] = v
+                if cb then cb(v) end
+            end
+        })
+    end)
+end
+
+local function addSlider(sec, title, tbl, key, min, max, step, desc)
+    try(function()
+        sec:Slider({
+            Title = title,
+            Desc = desc,
+            Step = step or 1,
+            Value = {Min = min, Max = max, Default = tbl[key]},
+            Callback = function(v)
+                tbl[key] = tonumber(v) or tbl[key]
+            end
+        })
+    end)
+end
+
+local function addDropdown(sec, title, tbl, key, values, cb, desc)
+    try(function()
+        sec:Dropdown({
+            Title = title,
+            Desc = desc,
+            Values = values,
+            Value = tbl[key],
+            Callback = function(option)
+                if type(option) == "table" then option = option.Title or option[1] end
+                if option then
+                    tbl[key] = option
+                    if cb then cb(option) end
+                end
+            end
+        })
+    end)
+end
+
+local function addColor(sec, title, tbl, key)
+    try(function()
+        sec:Colorpicker({
+            Title = title,
+            Default = tbl[key],
+            Transparency = 0,
+            Callback = function(color)
+                if typeof(color) == "Color3" then tbl[key] = color end
+            end
+        })
+    end)
+end
+
+local mainTab = window:Tab({Title = "main", Icon = "lucide:cpu"})
+local espTab = window:Tab({Title = "esp", Icon = "lucide:eye"})
+local aimTab = window:Tab({Title = "aimbot", Icon = "lucide:crosshair"})
+local playerTab = window:Tab({Title = "player", Icon = "lucide:user"})
+local perfTab = window:Tab({Title = "performance", Icon = "lucide:zap"})
+local miscTab = window:Tab({Title = "misc", Icon = "lucide:settings"})
+mainTab:Select()
+
+-- main
+local mainSection = newSection(mainTab, "auto farm")
+local autoIdeaThread = nil
+try(function()
+    mainSection:Toggle({
+        Title = "auto idea",
+        Flag = "autoIdeaButtonElement",
+        Callback = function(state)
+            if autoIdeaThread == nil and state then
+                autoIdeaThread = task.spawn(autoIdeaFunc)
+            elseif autoIdeaThread and state then
+                if coroutine.status(autoIdeaThread) == "dead" then
+                    autoIdeaThread = task.spawn(autoIdeaFunc)
+                end
+            end
+            settings.autoIdea = state
+        end
+    })
+end)
+addSlider(mainSection, "bekleme suresi (sn)", settings, "delay", 3, 30)
+
+-- esp
+local espGeneral = newSection(espTab, "esp")
+addToggle(espGeneral, "esp aktif", esp, "enabled", function(v) notify("esp", v and "acik" or "kapali") end)
+addToggle(espGeneral, "takim kontrolu", esp, "teamCheck", nil, "takim arkadaslarini gizler")
+addToggle(espGeneral, "takim renkleri", esp, "teamColors")
+addSlider(espGeneral, "maksimum mesafe", esp, "maxDistance", 100, 5000, 50)
+addSlider(espGeneral, "yazi boyutu", esp, "textSize", 8, 24)
+addSlider(espGeneral, "cizgi kalinligi", esp, "thickness", 1, 4)
+
+local espElements = newSection(espTab, "elemanlar")
+addToggle(espElements, "box", esp, "box")
+addToggle(espElements, "box dolgu", esp, "boxFill")
+addSlider(espElements, "dolgu seffafligi", esp, "fillAlpha", 0, 100)
+addToggle(espElements, "isim", esp, "name")
+addToggle(espElements, "mesafe", esp, "distance")
+addToggle(espElements, "can cubugu", esp, "health")
+addToggle(espElements, "can yazisi", esp, "healthText")
+addToggle(espElements, "silah", esp, "weapon", nil, "elindeki tool'un adi")
+addToggle(espElements, "skeleton", esp, "skeleton")
+addToggle(espElements, "tracer", esp, "tracer")
+addDropdown(espElements, "tracer baslangici", esp, "tracerOrigin", {"Bottom", "Center", "Top", "Mouse"})
+addToggle(espElements, "chams", esp, "chams", nil, "duvar arkasindan dolgu (en fazla 31 oyuncu)")
+addSlider(espElements, "chams seffafligi", esp, "chamsFill", 0, 100)
+
+local espColors = newSection(espTab, "renkler")
+addColor(espColors, "box rengi", esp, "boxColor")
+addColor(espColors, "isim rengi", esp, "nameColor")
+addColor(espColors, "skeleton rengi", esp, "skeletonColor")
+addColor(espColors, "tracer rengi", esp, "tracerColor")
+addColor(espColors, "chams dolgu rengi", esp, "chamsColor")
+addColor(espColors, "chams cizgi rengi", esp, "chamsOutline")
+
+-- aimbot
+local aimSection = newSection(aimTab, "aimbot")
+addToggle(aimSection, "aimbot aktif", aim, "enabled", function(v) notify("aimbot", v and "acik" or "kapali") end)
+addDropdown(aimSection, "mod", aim, "mode", {"Always", "Hold RMB", "Screen button"}, nil,
+    "Screen button: ekranda surukleyebilecegin AIM butonu cikar")
+addDropdown(aimSection, "hedef bolge", aim, "part", {"Head", "Torso", "HumanoidRootPart", "Closest"})
+addDropdown(aimSection, "FOV merkezi", aim, "center", {"Screen center", "Mouse"})
+addSlider(aimSection, "FOV boyutu", aim, "fov", 20, 600)
+addToggle(aimSection, "FOV cemberini goster", aim, "showFov")
+addSlider(aimSection, "hiz", aim, "speed", 1, 100, 1, "yuksek = daha keskin kilitlenme")
+addSlider(aimSection, "tahmin", aim, "prediction", 0, 30, 1, "hareketli hedefler icin")
+addSlider(aimSection, "maksimum mesafe", aim, "maxDistance", 50, 3000, 50)
+
+local aimFilters = newSection(aimTab, "filtreler")
+addToggle(aimFilters, "takim kontrolu", aim, "teamCheck")
+addToggle(aimFilters, "duvar kontrolu", aim, "wallCheck", nil, "gorunmeyen hedefe kilitlenmez")
+addToggle(aimFilters, "yapiskan hedef", aim, "sticky")
+addColor(aimFilters, "FOV rengi", aim, "fovColor")
+
+-- player
+local playerSection = newSection(playerTab, "player")
+try(function()
+    playerSection:Toggle({Title = "noclip", Callback = function(state) setNoclip(state) end})
+    playerSection:Toggle({Title = "speed", Callback = function(state) setSpeed(state) end})
+end)
+addSlider(playerSection, "walk speed", settings, "walkSpeed", 16, 100)
+try(function()
+    playerSection:Toggle({Title = "infinite jump", Callback = function(state) settings.infJump = state end})
+end)
+
+-- performance
+local perfSection = newSection(perfTab, "fps boost")
+addToggle(perfSection, "fps boost", fps, "enabled", function() fpsSync() end,
+    "golgeler, parcaciklar, efektler ve malzemeler sadelesir; kapatinca geri yuklenir")
+addDropdown(perfSection, "seviye", fps, "level", {"Light", "Medium", "Extreme"}, function()
+    if fps.enabled then fpsSync() end
+end, "Light: golge/efekt/parcacik | Medium: + malzeme, su, kalite | Extreme: + doku, isik, mesh detayi")
+addDropdown(perfSection, "fps limiti", fps, "cap", {"60", "90", "120", "144", "240", "Sinirsiz"}, applyFpsCap,
+    "executor setfpscap destekliyorsa calisir")
+
+-- misc
+local miscSection = newSection(miscTab, "misc")
+addToggle(miscSection, "watermark", settings, "watermark", setWatermark, "ust ortada fps / ping gosterir")
+try(function()
+    miscSection:Toggle({Title = "anti afk", Callback = function(state) settings.antiAfk = state end})
+end)
+try(function()
+    miscSection:Paragraph({Title = "bloods", Desc = "made by kerem  |  menuyu ac/kapat: RightShift"})
+end)
+try(function()
+    miscSection:Button({
+        Title = "unload bloods",
+        Callback = function() pcall(function() window:Destroy() end) end
+    })
+end)
+
+splash.progress(0.9, "son ayarlar")
+splash.finish()
+task.delay(1.9, function()
+    notify("bloods", "yuklendi | made by kerem")
+end)
